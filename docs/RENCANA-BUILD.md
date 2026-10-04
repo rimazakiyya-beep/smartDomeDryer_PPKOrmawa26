@@ -1,5 +1,9 @@
 # Rencana Build NGOPI — Detail Per Layer
 
+> T0 (prefactor, issue #1): `smart-dome/cron-worker` dinyatakan arsip (src kosong,
+> config KV/Telegram out-of-scope). Satu-satunya base worker =
+> `iot-prototype/cloudflare/src/index.ts`, dimigrasi R2 → D1 di `project/worker/`.
+
 Urutan build: **Worker + D1 dulu → Firmware → Cron → Frontend.**
 Alasan: kontrak API ditentukan dulu, sisanya tinggal menyesuaikan.
 
@@ -149,8 +153,7 @@ project/
   .github/workflows/deploy.yml → deploy worker + pages via wrangler (butuh CLOUDFLARE_API_TOKEN)
 ```
 
-## Status keputusan (hasil grill, dikunci)
-- [x] D1 (bukan R2/KV); tabel readings + daily_agg + commands
+## Status keputusan (hasil grill, dikunci)- [x] D1 (bukan R2/KV); tabel readings + daily_agg + commands
 - [x] `ts_device` + `ts_server`, laporan pakai `ts_server`
 - [x] 1 tabel readings (tanpa tabel latest; latest = query LIMIT 1)
 - [x] Retensi mentah 90 hari, hapus via cron harian (tanpa arsip R2)
