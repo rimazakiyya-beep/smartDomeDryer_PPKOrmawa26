@@ -4,6 +4,11 @@ Base: `https://ngopi-smartdome.oxelmour.workers.dev`
 Device: `dome-01` (fixed, tanpa pemilih device)
 Auth browser: GET publik tanpa key. POST command WAJIB via server route Pages (`+server.ts`), key di env `INGEST_KEY`.
 
+## 0. GET /api/spec (kontrak mesin-baca)
+
+`fetch('/api/spec')` → `{ ok, spec: { version, base, device, auth, limits, endpoints[], readingFields[], commandFields[] } }`.
+Sumber tunggal kebenaran selain kode routing (`worker/src/contract.ts` → `API_SPEC`); dokumen ini mengikutinya. Naikkan `version` tiap perubahan kontrak.
+
 ## 1. GET /api/latest/dome-01 (kartu status, poll 10s)
 
 Res:

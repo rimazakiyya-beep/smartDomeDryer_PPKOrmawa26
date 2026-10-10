@@ -2,7 +2,7 @@
 // Migrasi dari base R2 (iot-prototype/cloudflare). Struktur: routing di sini,
 // query di db.ts, validasi di validate.ts, kontrak di contract.ts.
 
-import { Env } from './contract';
+import { API_SPEC, Env } from './contract';
 import { getHistory, getLatest, insertReading, listDevices, readCommand, writeCommand } from './db';
 import { parseCommand, prediksiSisaHari, requireIngestKey, validReading, wibDate, wibDayRange } from './validate';
 
@@ -29,7 +29,10 @@ export default {
 				});
 			}
 
-			// --- ESP32 kirim sensor ---
+			// --- Spesifikasi HTTP mesin-baca untuk frontend ---
+		if (req.method === 'GET' && path === '/api/spec') return json({ ok: true, spec: API_SPEC });
+
+		// --- ESP32 kirim sensor ---
 			if (req.method === 'POST' && path === '/api/ingest') {
 				if (!(await requireIngestKey(req, env.INGEST_KEY))) return err('unauthorized', 401);
 				let body: Record<string, unknown>;
