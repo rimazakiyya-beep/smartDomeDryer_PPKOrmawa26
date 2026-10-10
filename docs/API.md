@@ -1,0 +1,88 @@
+# API NGOPI Smart Dome Dryer — Panduan Umum
+
+Dokumen ini menjelaskan jalur data alat → server → HP dengan bahasa sehari-hari.
+Untuk detail teknis ringkas (frontend), lihat `API-CONTRACT-FRONTEND.md`.
+Untuk kontrak mesin-baca, buka `GET /api/spec`.
+
+**Alamat server:** `https://ngopi-smartdome.oxelmour.workers.dev`
+**Alat:** `dome-01` (satu-satunya alat saat ini)
+
+## Cara kerja dalam 1 paragraf
+
+Alat di kebun (ESP32) mengukur suhu dan kelembapan dalam dome plus status hujan,
+lalu **mengirim** data ke server tiap 60 detik. Server **menyimpan** dan **menampilkan**
+data lewat HP. Dari HP, petani bisa **memerintah** exhaust (kipas) menyala/mati/otomatis;
+perintah itu **dijemput** alat tiap 15 detik. Semua perintah penting butuh **kunci
+rahasia** (`INGEST_KEY`) supaya orang asing tidak bisa mengutak-atik alat.
+
+## Istilah
+
+| Istilah | Arti |
+|---|---|
+| `suhuDalam` | Suhu dalam dome (°C), dari DHT22 |
+| `humDalam` | Kelembapan dalam dome (%), dari DHT22 |
+| `hujan` | `true` = hujan/gerimis, `false` = kering (dari sensor hujan) |
+| `exhaustOn` | `true` = kipas menyala, `false` = mati |
+| `ts` | Waktu data dicatat server (otomatis, zona WIB) |
+| `exhaustOverride` | Perintah HP: `auto` (ikut sensor), `on` (paksa nyala), `off` (paksa mati) |
+
+## 1. Alat mengirim data — `POST /api/ingest` 🔒
+
+- **Siapa:** ESP32, tiap 60 detik. **Kunci:** wajib (`Authorization: Bearer <key>`).
+- **Contoh isi yang dikirim:**
+```json
+{"deviceId":"dome-01","suhuDalam":38.2,"humDalam":64.0,"hujan":false,"exhaustOn":true}
+```
+- **Aturan main:** suhu harus −20..100, hum 0..100. Di luar itu server menolak (`400`).
+- **Jawaban server:** `{ "ok": true, "ts": 1791642751483, "command": {...} }` — perintah terbaru ikut
+  ditempel di jawaban supaya alat hemat 1x tanya (disebut *piggyback*).
+
+## 2. HP melihat kondisi terakhir — `GET /api/latest/dome-01` 🌡️
+
+- **Siapa:** dashboard HP, tiap 10 detik. **Kunci:** tidak perlu (publik).
+- **Coba di browser:** `https://ngopi-smartdome.oxelmour.workers.dev/api/latest/dome-01`
+- **Jawaban:** `{ "ok": true, "reading": { "deviceId":"dome-01","ts":...,"suhuDalam":39.5,"humDalam":66.0,"hujan":false,"exhaustOn":true } }`
+- **Aturan tampilan:** bila `sekarang − ts > 2 menit`, anggap alat **OFFLINE** (tampilkan banner + data terakhir).
+
+## 3. HP melihat grafik harian — `GET /api/history/dome-01?date=2026-10-10` 📈
+
+- **Siapa:** chart dashboard. **Kunci:** tidak perlu.
+- **Aturan:** `date` format `YYYY-MM-DD` zona WIB; maksimal **100 titik** (chart HP tetap ringan).
+- **Jawaban:** `{ "ok": true, "device":"dome-01","date":"2026-10-10","count":42,"readings":[...] }`
+
+## 4. HP memerintah kipas — `GET` / `POST /api/command/dome-01` 🎛️
+
+- **Baca perintah (publik):** `GET /api/command/dome-01` → `{ "ok": true, "command": { "exhaustOverride":"auto","autoMode":true,"tempMax":40,"humMax":70,"updatedAt":... } }`
+- **Kirim perintah (kunci 🔒, hanya lewat server web, tidak dari browser langsung):**
+  `POST /api/command/dome-01` isi `{"exhaustOverride":"on"}` (atau `"off"` / `"auto"`).
+- **Efek ke alat:** ≤60 detik (alat menjemput tiap 15 detik + tiap kirim data).
+
+## 5. HP mengunduh arsip — `GET /api/export/dome-01?date=2026-10-10` 📥
+
+- **Kunci:** tidak perlu. Hasil: file CSV (bisa dibuka di Excel/HP), maksimal **1440 baris**.
+- **Isi kolom:** `ts,suhuDalam,humDalam,hujan,exhaustOn` — contoh baris: `1791642751483,39.5,66,0,1`.
+
+## 6. HP bertanya "API-nya apa saja?" — `GET /api/spec` 📖
+
+- Jawaban JSON berisi daftar endpoint, field, dan batasan — untuk dibaca program (frontend),
+  bukan manusia. Manusia baca dokumen ini.
+
+## 7. Dashboard darurat — `GET /dashboard` 🆘
+
+- Halaman sederhana (angka + tabel + tombol CSV) bila aplikasi web utama sedang mati.
+- Coba: `https://ngopi-smartdome.oxelmour.workers.dev/dashboard`
+
+## Bila gagal (kode error)
+
+| Kode | Arti | Penyebab umum |
+|---|---|---|
+| `200` + `{"ok":true,...}` | Berhasil | — |
+| `400` | Data ditolak | Suhu/hum di luar batas, format tanggal salah |
+| `401` | Tidak berhak | Kunci salah / tidak dikirim (hanya endpoint 🔒) |
+| `404` | Tidak ada | Alat belum pernah kirim data, atau salah alamat |
+
+## Batasan (gratisan Cloudflare, dikunci)
+
+- Data mentah disimpan **90 hari**, tiap malam jam 23:00 WIB diringkas otomatis.
+- Chart max 100 titik, CSV max 1440 baris per hari.
+- Tanpa endpoint baru di luar daftar ini (kontrak dikunci, versi terpantau di `/api/spec`).
