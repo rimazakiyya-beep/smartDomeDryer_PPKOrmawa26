@@ -10,9 +10,9 @@ Urutan sesuai issue #5 (blocked by #2, #3, #4). Centang `[x]` saat selesai + ver
 
 ## Fitur (sesuai web/SPEC.md)
 
-- [ ] Kartu status: suhu, kelembapan, kadar air, exhaust ON/OFF, sisa hari ← `GET /api/latest/dome-01`
+- [ ] Kartu status: suhu, kelembapan, hujan, exhaust ON/OFF ← `GET /api/latest/dome-01`
 - [ ] "Pembaruan terakhir" WIB + indikator online/offline (<2 menit)
-- [ ] Chart suhu + kadar + garis target 16% ← `GET /api/history/dome-01?date=` (max 100)
+- [ ] Chart suhu + penanda hujan ← `GET /api/history/dome-01?date=` (max 100)
 - [ ] Tombol hari sebelum/sesudah (tanpa date-picker)
 - [ ] Tombol AUTO/ON/OFF → server route `+server.ts` → `POST /api/command/dome-01`
 - [ ] Tombol unduh CSV → `GET /api/export/dome-01?date=`

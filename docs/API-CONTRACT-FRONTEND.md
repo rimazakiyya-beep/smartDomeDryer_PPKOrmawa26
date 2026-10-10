@@ -14,20 +14,19 @@ Sumber tunggal kebenaran selain kode routing (`worker/src/contract.ts` → `API_
 Res:
 ```json
 { "ok": true,
-  "reading": { "deviceId":"dome-01","ts":1728000000000,"suhuDalam":44.2,"humDalam":48.0,"suhuLuar":32.5,"humLuar":65.0,"kadarAir":19.5,"hujan":false,"exhaustOn":true },
-  "prediksiSisaHari": 1.8, "target": 16 }
+  "reading": { "deviceId":"dome-01","ts":1728000000000,"suhuDalam":44.2,"humDalam":48.0,"hujan":false,"exhaustOn":true }
+}
 ```
-UI: suhu, hum, kadar + target <=16%, exhaust ON/OFF, sisa hari, "pembaruan terakhir" dari `ts` WIB. Offline jika `now-ts > 2 menit` → banner + cache terakhir.
-Tanpa sensor kadar: `kadarAir: null` → tampil "–", `prediksiSisaHari: null`. `hujan: true` → indikator hujan.
+UI: suhu dalam, hum dalam, hujan YA/tidak, exhaust ON/OFF, "pembaruan terakhir" dari `ts` WIB. Offline jika `now-ts > 2 menit` → banner + cache terakhir.
 
 ## 2. GET /api/history/dome-01?date=YYYY-MM-DD (chart, max 100)
 
 Res: `{ ok, device, date, count, readings: [...] }`
-UI: chart suhu + kadar + garis 16%, tombol hari sebelum/sesudah.
+UI: chart suhu + flag hujan, tombol hari sebelum/sesudah.
 
 ## 3. GET /api/export/dome-01?date= (tombol CSV)
 
-Res: `text/csv`, header `ts,suhuDalam,humDalam,kadarAir,hujan,exhaustOn`, max 1440 baris. Link langsung, tanpa olah. Kadar kosong bila alat tanpa sensor.
+Res: `text/csv`, header `ts,suhuDalam,humDalam,hujan,exhaustOn`, max 1440 baris. Link langsung, tanpa olah.
 
 ## 4. Command AUTO/ON/OFF
 

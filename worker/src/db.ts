@@ -5,9 +5,6 @@ interface ReadingRow {
 	ts: number;
 	suhuDalam: number;
 	humDalam: number;
-	suhuLuar: number;
-	humLuar: number;
-	kadarAir: number | null;
 	hujan: number;
 	exhaustOn: number;
 }
@@ -26,9 +23,6 @@ function toReading(row: ReadingRow): Reading {
 		ts: row.ts,
 		suhuDalam: row.suhuDalam,
 		humDalam: row.humDalam,
-		suhuLuar: row.suhuLuar,
-		humLuar: row.humLuar,
-		kadarAir: row.kadarAir,
 		hujan: row.hujan === 1,
 		exhaustOn: row.exhaustOn === 1,
 	};
@@ -38,31 +32,20 @@ function toReading(row: ReadingRow): Reading {
 
 export async function insertReading(
 	env: Env,
-	r: { device: string; tsDevice: number | null; tsServer: number; suhuDalam: number; humDalam: number; suhuLuar: number; humLuar: number; kadar: number | null; hujan: boolean; exhaustOn: boolean },
+	r: { device: string; tsDevice: number | null; tsServer: number; suhuDalam: number; humDalam: number; hujan: boolean; exhaustOn: boolean },
 ): Promise<void> {
 	await env.DB.prepare(
-		`INSERT INTO readings (device, ts_device, ts_server, suhu_dalam, hum_dalam, suhu_luar, hum_luar, kadar, hujan, exhaust_on)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO readings (device, ts_device, ts_server, suhu_dalam, hum_dalam, hujan, exhaust_on)
+		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
 	)
-		.bind(
-			r.device,
-			r.tsDevice,
-			r.tsServer,
-			r.suhuDalam,
-			r.humDalam,
-			r.suhuLuar,
-			r.humLuar,
-			r.kadar,
-			r.hujan ? 1 : 0,
-			r.exhaustOn ? 1 : 0,
-		)
+		.bind(r.device, r.tsDevice, r.tsServer, r.suhuDalam, r.humDalam, r.hujan ? 1 : 0, r.exhaustOn ? 1 : 0)
 		.run();
 }
 
 export async function getLatest(env: Env, device: string): Promise<Reading | null> {
 	const row = await env.DB.prepare(
 		`SELECT device, ts_server AS ts, suhu_dalam AS suhuDalam, hum_dalam AS humDalam,
-		        suhu_luar AS suhuLuar, hum_luar AS humLuar, kadar AS kadarAir, hujan, exhaust_on AS exhaustOn
+		        hujan, exhaust_on AS exhaustOn
 		 FROM readings WHERE device = ? ORDER BY ts_server DESC LIMIT 1`,
 	)
 		.bind(device)
@@ -74,7 +57,7 @@ export async function getLatest(env: Env, device: string): Promise<Reading | nul
 export async function getHistory(env: Env, device: string, start: number, end: number, limit: number): Promise<Reading[]> {
 	const { results } = await env.DB.prepare(
 		`SELECT device, ts_server AS ts, suhu_dalam AS suhuDalam, hum_dalam AS humDalam,
-		        suhu_luar AS suhuLuar, hum_luar AS humLuar, kadar AS kadarAir, hujan, exhaust_on AS exhaustOn
+		        hujan, exhaust_on AS exhaustOn
 		 FROM readings WHERE device = ? AND ts_server >= ? AND ts_server < ?
 		 ORDER BY ts_server ASC LIMIT ?`,
 	)

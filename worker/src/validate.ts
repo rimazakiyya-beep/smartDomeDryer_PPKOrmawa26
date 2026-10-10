@@ -6,8 +6,6 @@ const LIMITS = {
 	suhuMax: 100,
 	humMin: 0,
 	humMax: 100,
-	kadarMin: 0,
-	kadarMax: 60,
 	deviceMin: 1,
 	deviceMax: 32,
 } as const;
@@ -15,13 +13,6 @@ const LIMITS = {
 const isNum = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
 
 export function validReading(r: Record<string, unknown>): boolean {
-	// kadarAir boleh null/absen (alat tanpa sensor kadar, mis. sim v2).
-	const kadarOk =
-		r.kadarAir === null ||
-		r.kadarAir === undefined ||
-		(isNum(r.kadarAir) &&
-			(r.kadarAir as number) >= LIMITS.kadarMin &&
-			(r.kadarAir as number) <= LIMITS.kadarMax);
 	return (
 		typeof r.deviceId === 'string' &&
 		r.deviceId.length >= LIMITS.deviceMin &&
@@ -32,7 +23,6 @@ export function validReading(r: Record<string, unknown>): boolean {
 		isNum(r.humDalam) &&
 		(r.humDalam as number) >= LIMITS.humMin &&
 		(r.humDalam as number) <= LIMITS.humMax &&
-		kadarOk &&
 		(r.hujan === undefined || typeof r.hujan === 'boolean') &&
 		typeof r.exhaustOn === 'boolean'
 	);
@@ -76,12 +66,4 @@ export function wibDayRange(date: string): { start: number; end: number } | null
 	const start = Date.parse(`${date}T00:00:00+07:00`);
 	if (!Number.isFinite(start)) return null;
 	return { start, end: start + 24 * 3600 * 1000 };
-}
-
-// Prediksi sisa hari (on-the-fly, tanpa tulis DB). Rumus dikunci: (kadar-16)*0.5.
-// Null bila tanpa sensor kadar.
-export function prediksiSisaHari(kadarLast: number | null, target: number): number | null {
-	if (kadarLast === null) return null;
-	if (kadarLast <= target) return 0;
-	return +((kadarLast - target) * 0.5).toFixed(1);
 }

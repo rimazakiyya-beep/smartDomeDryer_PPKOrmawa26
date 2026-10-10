@@ -7,8 +7,8 @@ Dashboard monitoring publik.
 - Deploy: Cloudflare Pages (root dir `project/web`)
 
 ## Rencana fitur
-- Gauge/kartu: suhu, kelembapan, kadar air (target ≤16%), exhaust ON/OFF, sisa hari
-- Chart live suhu & kadar air
+- Gauge/kartu: suhu, kelembapan, hujan, exhaust ON/OFF
+- Chart live suhu + penanda hujan
 - Tombol AUTO/ON/OFF → POST /api/command
 - Log/tabel + export CSV (format Lampiran 14)
 
