@@ -11,7 +11,8 @@ export interface Env {
 // Payload POST /api/ingest (firmware -> worker).
 // Contoh:
 // {"deviceId":"dome-01","ts_device":123456,"suhuDalam":38.2,"humDalam":64.0,
-//  "suhuLuar":31.5,"humLuar":78.0,"kadarAir":22.4,"exhaustOn":true}
+//  "suhuLuar":31.5,"humLuar":78.0,"kadarAir":22.4,"hujan":false,"exhaustOn":true}
+// kadarAir null = alat tanpa sensor kadar (sim v2); hujan dari raindrop DO.
 export interface Reading {
 	deviceId: string;
 	ts: number; // diisi server (ts_server); ts_device opsional dari alat
@@ -19,7 +20,8 @@ export interface Reading {
 	humDalam: number;
 	suhuLuar: number;
 	humLuar: number;
-	kadarAir: number;
+	kadarAir: number | null;
+	hujan: boolean;
 	exhaustOn: boolean;
 }
 

@@ -22,7 +22,8 @@ CREATE TABLE readings (
   hum_dalam REAL NOT NULL,
   suhu_luar REAL DEFAULT 0,
   hum_luar REAL DEFAULT 0,
-  kadar REAL NOT NULL,
+  kadar REAL,
+  hujan INTEGER NOT NULL DEFAULT 0,
   exhaust_on INTEGER NOT NULL
 );
 CREATE INDEX idx_readings_device_ts ON readings(device, ts_server);
@@ -56,19 +57,21 @@ CREATE TABLE commands (
 | GET | `/api/history/:device?date=` | publik | max **100 titik**, `date` format YYYY-MM-DD **WIB** |
 | GET | `/api/command/:device` | publik | baca perintah |
 | POST | `/api/command/:device` | Bearer INGEST_KEY | tulis perintah (sama key dengan ingest) |
+| GET | `/api/export/:device?date=` | publik | CSV `ts,suhuDalam,humDalam,kadarAir,hujan,exhaustOn`, max 1440 baris, `date` WIB |
 | GET | `/` atau `/dashboard?device=` | publik | HTML darurat dipertahankan, update teks "Workers + D1" |
 
 ## Validasi ingest (ikut base)
 - `deviceId`: string 1–32 char
-- suhu −20..100, hum 0..100, kadar 0..60, `exhaustOn` boolean
+- suhu −20..100, hum 0..100, kadar 0..60 **atau null/absen** (alat tanpa sensor kadar), `hujan` boolean opsional, `exhaustOn` boolean
 - Gagal → 400 + pesan; tanpa key → 401
+- Migrasi `0002_nullable_kadar_hujan.sql`: `kadar` nullable + kolom `hujan` (rebuild tabel, data lama aman)
 
 ## Aturan WIB
 - `date` harian = tanggal UTC+7: `new Date(ts + 7*3600e3).toISOString().slice(0,10)`
 - Berlaku untuk: filter `?date=` di history, penutup hari cron, kolom `date` daily_agg
 
 ## Prediksi (`GET /api/latest`, on-the-fly, tanpa tulis DB)
-- `sisaHari = kadar_last <= 16 ? 0 : (kadar_last - 16) * 0.5`, 1 desimal
+- `sisaHari = kadar_last <= 16 ? 0 : (kadar_last - 16) * 0.5`, 1 desimal; `null` bila tanpa sensor kadar
 - `target = parseFloat(MOIST_TARGET ?? "16")`
 
 ## Cron `scheduled()` (harian, bukan 5 menit)

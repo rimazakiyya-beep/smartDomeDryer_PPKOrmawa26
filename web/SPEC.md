@@ -17,7 +17,7 @@ kontrak API di `worker/SPEC.md`. Semua di bawah ini **dikunci** — perubahan bu
 
 ## Layar dashboard (mobile-first)
 
-1. **Kartu status**: suhu dalam, kelembapan dalam, kadar air (target ≤16%), exhaust ON/OFF, sisa hari (`prediksiSisaHari` dari `latest`)
+1. **Kartu status**: suhu dalam, kelembapan dalam, kadar air (target ≤16%, "–" bila alat tanpa sensor), hujan YA/tidak, exhaust ON/OFF, sisa hari (`prediksiSisaHari` dari `latest`, "–" bila null)
 2. **"Pembaruan terakhir"**: `ts_server` WIB + indikator online/offline (offline = data >2 menit)
 3. **Chart hari berjalan**: suhu + kadar air + garis target 16%; tombol hari sebelum/sesudah (tanpa date-picker penuh)
 4. **Tombol AUTO/ON/OFF**: POST command via server route; sampai ke alat dalam batas interval poll firmware (60 dtk, maks ~5 menit per testing decisions)
