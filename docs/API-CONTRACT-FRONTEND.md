@@ -3,6 +3,7 @@
 Base: `https://ngopi-smartdome.oxelmour.workers.dev`
 Device: `dome-01` (fixed, tanpa pemilih device)
 Auth browser: GET publik tanpa key. POST command WAJIB via server route Pages (`+server.ts`), key di env `INGEST_KEY`.
+Kontrak versi: **v4** (`GET /api/spec` → `spec.version`). Batas validasi server: suhu −20..80, hum 0..100.
 
 ## 0. GET /api/spec (kontrak mesin-baca)
 
