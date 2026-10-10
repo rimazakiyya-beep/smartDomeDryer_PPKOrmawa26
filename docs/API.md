@@ -62,10 +62,13 @@ rahasia** (`INGEST_KEY`) supaya orang asing tidak bisa mengutak-atik alat.
 - **Kunci:** tidak perlu. Hasil: file CSV (bisa dibuka di Excel/HP), maksimal **1440 baris**.
 - **Isi kolom:** `ts,suhuDalam,humDalam,hujan,exhaustOn` — contoh baris: `1791642751483,39.5,66,0,1`.
 
-## 6. HP bertanya "API-nya apa saja?" — `GET /api/spec` 📖
+## 6. Penjelasan interaktif — `GET /docs` 📖
 
-- Jawaban JSON berisi daftar endpoint, field, dan batasan — untuk dibaca program (frontend),
-  bukan manusia. Manusia baca dokumen ini.
+- Buka di browser: `https://ngopi-smartdome.oxelmour.workers.dev/docs` — dokumentasi gaya Swagger:
+  tiap endpoint bisa diklik, tiap field data ada penjelasannya, dan endpoint publik bisa
+  dicoba langsung dari halaman itu ("Try it out").
+- Data mentah spesifikasinya: `GET /api/openapi.json` (untuk program), ringkasannya:
+  `GET /api/spec` (untuk di-fetch frontend).
 
 ## 7. Dashboard darurat — `GET /dashboard` 🆘
 

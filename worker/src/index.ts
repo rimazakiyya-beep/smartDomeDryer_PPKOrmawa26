@@ -3,6 +3,7 @@
 // query di db.ts, validasi di validate.ts, kontrak di contract.ts.
 
 import { API_SPEC, Env } from './contract';
+import { OPENAPI_DOC, docsHtml } from './openapi';
 import { getHistory, getLatest, insertReading, listDevices, readCommand, writeCommand } from './db';
 import { parseCommand, requireIngestKey, validReading, wibDate, wibDayRange } from './validate';
 
@@ -31,6 +32,11 @@ export default {
 
 			// --- Spesifikasi HTTP mesin-baca untuk frontend ---
 			if (req.method === 'GET' && path === '/api/spec') return json({ ok: true, spec: API_SPEC });
+
+			// --- OpenAPI JSON + Swagger UI live ---
+			if (req.method === 'GET' && path === '/api/openapi.json') return json(OPENAPI_DOC);
+			if (req.method === 'GET' && path === '/docs')
+				return new Response(docsHtml(), { headers: { 'content-type': 'text/html; charset=utf-8' } });
 
 			// --- ESP32 kirim sensor (hanya suhu dalam + hujan) ---
 			if (req.method === 'POST' && path === '/api/ingest') {

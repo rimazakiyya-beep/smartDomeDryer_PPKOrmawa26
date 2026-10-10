@@ -9,6 +9,7 @@ Kontrak versi: **v4** (`GET /api/spec` → `spec.version`). Batas validasi serve
 
 `fetch('/api/spec')` → `{ ok, spec: { version, base, device, auth, limits, endpoints[], readingFields[], commandFields[] } }`.
 Sumber tunggal kebenaran selain kode routing (`worker/src/contract.ts` → `API_SPEC`); dokumen ini mengikutinya. Naikkan `version` tiap perubahan kontrak.
+Versi lengkap gaya Swagger (ada penjelasan tiap field + bisa coba langsung): `GET /docs`, mentahnya `GET /api/openapi.json`.
 
 ## 1. GET /api/latest/dome-01 (kartu status, poll 10s)
 
