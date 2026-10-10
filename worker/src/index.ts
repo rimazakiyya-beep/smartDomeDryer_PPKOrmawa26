@@ -183,30 +183,39 @@ function dashboardHtml(device: string): string {
 	return `<!doctype html><html lang="id"><head><meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>NGOPI Smart Dome - ${device}</title>
-<style>body{font-family:system-ui;margin:16px;max-width:640px} .card{border:1px solid #ccc;border-radius:12px;padding:12px;margin:8px 0} button{padding:8px 12px;margin:4px;border-radius:8px}</style>
+<style>body{font-family:system-ui;margin:16px;max-width:640px} .card{border:1px solid #ccc;border-radius:12px;padding:12px;margin:8px 0} .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px} .v{font-size:1.4em;font-weight:bold} small{color:#666} table{border-collapse:collapse;width:100%;font-size:.85em} td,th{border:1px solid #ddd;padding:4px;text-align:right} th{background:#f5f5f5}</style>
 </head><body>
 <h2>NGOPI Smart Dome Dryer (${device})</h2>
-<p>Backend: Workers + D1 + Cron harian. Refresh tiap 10 detik.</p>
-<div class="card"><div>Suhu Dalam: <b id="t">-</b> C</div>
-<div>Kelembapan: <b id="h">-</b> %</div>
-<div>Kadar Air: <b id="k">-</b> % (target &lt;=16%)</div>
-<div>Exhaust: <b id="e">-</b></div>
-<div>Prediksi sisa: <b id="p">-</b> hari</div></div>
-<div class="card"><b>Kontrol exhaust:</b><br/>
-<button onclick="cmd('auto')">AUTO</button><button onclick="cmd('on')">ON</button><button onclick="cmd('off')">OFF</button>
-<div id="msg"></div></div>
+<p><small id="upd">memuat...</small> <span id="st"></span></p>
+<div class="card"><div class="grid">
+<div>Suhu dalam<div class="v"><span id="t">-</span> C</div></div>
+<div>Kelembapan<div class="v"><span id="h">-</span> %</div></div>
+<div>Kadar air (target &le;16%)<div class="v"><span id="k">-</span> %</div></div>
+<div>Exhaust<div class="v" id="e">-</div></div>
+<div>Suhu luar<div class="v"><span id="tl">-</span> C</div></div>
+<div>Sisa hari<div class="v"><span id="p">-</span> hari</div></div>
+</div></div>
+<div class="card"><b>Hari ini (max 100 titik)</b> <small id="cnt"></small><div style="overflow:auto"><table><thead><tr><th>Jam (WIB)</th><th>Suhu</th><th>Hum</th><th>Kadar</th><th>Exh</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div><a id="csv" href="#">Unduh CSV hari ini (Lampiran 14)</a></div></div>
 <script>
 const DEV="${device}";
+const fmtT=(ts)=>new Date(ts).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'});
 async function load(){
-  const r=await fetch('/api/latest/'+DEV); const j=await r.json();
-  if(j.ok){ document.getElementById('t').textContent=j.reading.suhuDalam;
-    document.getElementById('h').textContent=j.reading.humDalam;
-    document.getElementById('k').textContent=j.reading.kadarAir;
-    document.getElementById('e').textContent=j.reading.exhaustOn?'ON':'OFF';
-    document.getElementById('p').textContent=j.prediksiSisaHari; }
-}
-async function cmd(m){
-  document.getElementById('msg').textContent='Mode '+m+' dikirim (butuh INGEST_KEY di server, demo read-only jika 401).';
+  try{
+    const r=await fetch('/api/latest/'+DEV); const j=await r.json();
+    if(j.ok){ const d=j.reading;
+      t.textContent=d.suhuDalam; h.textContent=d.humDalam; k.textContent=d.kadarAir;
+      tl.textContent=d.suhuLuar; e.textContent=d.exhaustOn?'ON':'OFF'; p.textContent=j.prediksiSisaHari;
+      upd.textContent='Pembaruan: '+new Date(d.ts).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'});
+      st.textContent=(Date.now()-d.ts>120000)?'OFFLINE':'ONLINE';
+    } else { upd.textContent=j.error||'belum ada data'; }
+    const h2=await (await fetch('/api/history/'+DEV)).json();
+    if(h2.ok){ cnt.textContent=h2.count+' titik';
+      rows.innerHTML=h2.readings.slice(-20).reverse().map(x=>'<tr><td>'+fmtT(x.ts)+'</td><td>'+x.suhuDalam+'</td><td>'+x.humDalam+'</td><td>'+x.kadarAir+'</td><td>'+(x.exhaustOn?'1':'0')+'</td></tr>').join('');
+      const today=new Date(Date.now()+7*3600e3).toISOString().slice(0,10);
+      csv.href='/api/export/'+DEV+'?date='+today;
+    }
+  }catch(err){ upd.textContent='offline: '+err; }
 }
 load(); setInterval(load,10000);
 </script></body></html>`;

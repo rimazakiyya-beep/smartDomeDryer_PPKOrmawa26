@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "author": "NGOPI UKM Penelitian Unila - Smart Dome Dryer",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": -67.2, "left": -33.56, "attrs": {} },
+    { "type": "wokwi-dht22", "id": "dht1", "top": -60, "left": -180, "attrs": {} },
+    {
+      "type": "wokwi-dht22",
+      "id": "dht2",
+      "top": 80,
+      "left": -180,
+      "attrs": { "humidity": "69", "temperature": "44.8" }
+    },
+    {
+      "type": "wokwi-lcd1602",
+      "id": "lcd1",
+      "top": -185.6,
+      "left": 100,
+      "attrs": { "pins": "i2c" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "exhaust1",
+      "top": 40,
+      "left": 100,
+      "attrs": { "color": "cyan", "label": "EXH1" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "exhaust2",
+      "top": 90,
+      "left": 100,
+      "attrs": { "color": "cyan", "label": "EXH2" }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "moist",
+      "top": 160,
+      "left": -180,
+      "attrs": { "label": "GrainMoist" }
+    }
+  ],
+  "connections": [
+    [ "dht1:VCC", "esp:5V", "red", [] ],
+    [ "dht1:GND", "esp:GND.1", "black", [] ],
+    [ "dht1:SDA", "esp:D15", "green", [] ],
+    [ "dht2:VCC", "esp:5V", "red", [] ],
+    [ "dht2:GND", "esp:GND.1", "black", [] ],
+    [ "dht2:SDA", "esp:D4", "yellow", [] ],
+    [ "lcd1:GND", "esp:GND.1", "black", [] ],
+    [ "lcd1:VCC", "esp:5V", "red", [] ],
+    [ "lcd1:SDA", "esp:D21", "green", [] ],
+    [ "lcd1:SCL", "esp:D22", "blue", [] ],
+    [ "exhaust1:C", "esp:GND.1", "black", [] ],
+    [ "exhaust1:A", "esp:D25", "orange", [] ],
+    [ "exhaust2:C", "esp:GND.1", "black", [] ],
+    [ "exhaust2:A", "esp:D26", "orange", [] ],
+    [ "moist:VCC", "esp:3V3", "red", [] ],
+    [ "moist:GND", "esp:GND.1", "black", [] ],
+    [ "moist:SIG", "esp:VP", "purple", [] ],
+    [ "esp:TX0", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX0", "$serialMonitor:TX", "", [] ]
+  ],
+  "dependencies": {}
+}
