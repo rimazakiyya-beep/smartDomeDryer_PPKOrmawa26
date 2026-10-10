@@ -3,7 +3,8 @@
 Base: `https://ngopi-smartdome.oxelmour.workers.dev`
 Device: `dome-01` (fixed, tanpa pemilih device)
 Auth browser: GET publik tanpa key. POST command WAJIB via server route Pages (`+server.ts`), key di env `INGEST_KEY`.
-Kontrak versi: **v4** (`GET /api/spec` → `spec.version`). Batas validasi server: suhu −20..80, hum 0..100.
+Kontrak versi: **v5** (`GET /api/spec` → `spec.version`). Data ekstrem diterima semua (bahan alert);
+respons ingest membawa `alerts[]`: `suhu_tinggi_turunkan | hum_tinggi | hujan` (ambang default 30/70).
 
 ## 0. GET /api/spec (kontrak mesin-baca)
 

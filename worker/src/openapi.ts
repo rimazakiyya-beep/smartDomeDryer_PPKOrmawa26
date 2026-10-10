@@ -5,9 +5,9 @@ export const OPENAPI_DOC = {
 	openapi: '3.0.3',
 	info: {
 		title: 'NGOPI Smart Dome Dryer API',
-		version: '4',
+		version: '5',
 		description:
-			'API alat pengering dome kopi: ESP32 mengirim suhu dalam + status hujan tiap 60 detik, HP membaca kondisi + memerintah exhaust. GET publik tanpa kunci; POST ingest/command butuh Bearer INGEST_KEY (server-side saja).',
+			'API alat pengering dome kopi: ESP32 mengirim suhu dalam + status hujan tiap 60 detik, HP membaca kondisi + memerintah exhaust. GET publik tanpa kunci; POST ingest/command butuh Bearer INGEST_KEY (server-side saja). Data ekstrem tidak ditolak (bahan notify/alert); respons ingest membawa alerts[].',
 	},
 	servers: [{ url: 'https://ngopi-smartdome.oxelmour.workers.dev', description: 'production (Workers + D1)' }],
 	tags: [
@@ -20,7 +20,7 @@ export const OPENAPI_DOC = {
 			post: {
 				tags: ['alat'],
 				summary: 'Alat mengirim data sensor',
-				description: 'ESP32 POST tiap 60 detik. Respons 200 sekaligus membawa perintah terbaru (piggyback) supaya alat hemat 1 request.',
+				description: 'ESP32 POST tiap 60 detik. Respons 200 sekaligus membawa perintah terbaru (piggyback) + alerts[] (suhu_tinggi_turunkan | hum_tinggi | hujan) supaya hemat request.',
 				security: [{ bearerAuth: [] }],
 				requestBody: {
 					required: true,
@@ -31,8 +31,8 @@ export const OPENAPI_DOC = {
 					},
 				},
 				responses: {
-					'200': { description: 'Tersimpan + perintah terbaru', content: { 'application/json': { example: { ok: true, ts: 1791642751483, command: { exhaustOverride: 'auto', autoMode: true, tempMax: 40, humMax: 70, updatedAt: 1791642000000 } } } } },
-					'400': { description: 'Data ditolak (suhu/hum di luar batas)', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
+					'200': { description: 'Tersimpan + perintah terbaru + alerts', content: { 'application/json': { example: { ok: true, ts: 1791642751483, command: { exhaustOverride: 'auto', autoMode: true, tempMax: 30, humMax: 70, updatedAt: 1791642000000 }, alerts: ['suhu_tinggi_turunkan'] } } } },
+					'400': { description: 'Format rusak (bukan angka/boolean); nilai ekstrem tetap diterima', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
 					'401': { description: 'Kunci salah / tidak dikirim', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
 				},
 			},
@@ -71,7 +71,7 @@ export const OPENAPI_DOC = {
 				description: 'Dipakai tombol web untuk sinkron tampilan + dijemput alat tiap 15 detik.',
 				parameters: [{ name: 'device', in: 'path', required: true, schema: { type: 'string', example: 'dome-01' } }],
 				responses: {
-					'200': { description: 'Perintah aktif', content: { 'application/json': { example: { ok: true, command: { exhaustOverride: 'auto', autoMode: true, tempMax: 40, humMax: 70, updatedAt: 1791642000000 } } } } },
+					'200': { description: 'Perintah aktif', content: { 'application/json': { example: { ok: true, command: { exhaustOverride: 'auto', autoMode: true, tempMax: 30, humMax: 70, updatedAt: 1791642000000 } } } } },
 				},
 			},
 			post: {
@@ -133,8 +133,8 @@ export const OPENAPI_DOC = {
 				properties: {
 					deviceId: { type: 'string', description: 'ID alat (1–32 char), saat ini dome-01' },
 					ts: { type: 'integer', description: 'Waktu catat server (ms). Acuan status online/offline.' },
-					suhuDalam: { type: 'number', description: 'Suhu dalam dome °C (DHT22). Valid −20..80; penggerak exhaust 1.' },
-					humDalam: { type: 'number', description: 'Kelembapan dalam dome % (DHT22). Valid 0..100; penggerak exhaust 2.' },
+					suhuDalam: { type: 'number', description: 'Suhu dalam dome °C (DHT22). Nilai ekstrem tetap disimpan (bahan alert); penggerak exhaust 1.' },
+					humDalam: { type: 'number', description: 'Kelembapan dalam dome % (DHT22). Nilai ekstrem tetap disimpan; penggerak exhaust 2.' },
 					hujan: { type: 'boolean', description: 'Status hujan dari sensor raindrop. true = hujan/gerimis.' },
 					exhaustOn: { type: 'boolean', description: 'Status kipas saat data dicatat. true = menyala.' },
 				},
@@ -145,8 +145,8 @@ export const OPENAPI_DOC = {
 				properties: {
 					exhaustOverride: { type: 'string', enum: ['auto', 'on', 'off'], description: 'auto = ikut sensor; on = paksa nyala; off = paksa mati.' },
 					autoMode: { type: 'boolean', description: 'Mode otomatis aktif (info tampilan).' },
-					tempMax: { type: 'number', description: 'Ambang suhu exhaust 1 (info, °C).' },
-					humMax: { type: 'number', description: 'Ambang hum exhaust 2 (info, %).' },
+					tempMax: { type: 'number', description: 'Ambang suhu alert + exhaust 1 (°C). Default 30.' },
+					humMax: { type: 'number', description: 'Ambang hum alert + exhaust 2 (%). Default 70.' },
 					updatedAt: { type: 'integer', description: 'Waktu perintah diubah (ms).' },
 				},
 			},

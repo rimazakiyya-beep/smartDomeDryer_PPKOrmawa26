@@ -5,7 +5,7 @@
 import { API_SPEC, Env } from './contract';
 import { OPENAPI_DOC, docsHtml } from './openapi';
 import { getHistory, getLatest, insertReading, listDevices, readCommand, writeCommand } from './db';
-import { parseCommand, requireIngestKey, validReading, wibDate, wibDayRange } from './validate';
+import { evaluasiAlert, parseCommand, requireIngestKey, validReading, wibDate, wibDayRange } from './validate';
 
 function json(data: unknown, status = 200): Response {
 	return new Response(JSON.stringify(data), {
@@ -47,21 +47,26 @@ export default {
 				} catch {
 					return err('invalid json');
 				}
-				if (!validReading(body)) return err('invalid reading (cek rentang suhu/hum)');
+				if (!validReading(body)) return err('invalid reading (format suhu/hum/hujan/exhaustOn rusak)');
 				const ts = Date.now();
 				const device = body.deviceId as string;
+				const suhuDalam = body.suhuDalam as number;
+				const humDalam = body.humDalam as number;
+				const hujan = body.hujan === true;
+				// Perintah dibaca dulu: ambangnya dipakai alert (bukan untuk menolak data).
+				const command = await readCommand(env, device);
 				await insertReading(env, {
 					device,
 					tsDevice: typeof body.ts_device === 'number' ? body.ts_device : null,
 					tsServer: ts,
-					suhuDalam: body.suhuDalam as number,
-					humDalam: body.humDalam as number,
-					hujan: body.hujan === true,
+					suhuDalam,
+					humDalam,
+					hujan,
 					exhaustOn: body.exhaustOn as boolean,
 				});
-				// Piggyback command agar ESP32 hemat 1 request.
-				const command = await readCommand(env, device);
-				return json({ ok: true, ts, command });
+				// Piggyback command + alerts agar ESP32/web hemat request.
+				const alerts = evaluasiAlert({ suhuDalam, humDalam, hujan }, command);
+				return json({ ok: true, ts, command, alerts });
 			}
 
 			// --- HP baca terakhir ---

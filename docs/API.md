@@ -33,9 +33,11 @@ rahasia** (`INGEST_KEY`) supaya orang asing tidak bisa mengutak-atik alat.
 ```json
 {"deviceId":"dome-01","suhuDalam":38.2,"humDalam":64.0,"hujan":false,"exhaustOn":true}
 ```
-- **Aturan main:** suhu harus −20..80, hum 0..100. Di luar itu server menolak (`400`).
-- **Jawaban server:** `{ "ok": true, "ts": 1791642751483, "command": {...} }` — perintah terbaru ikut
-  ditempel di jawaban supaya alat hemat 1x tanya (disebut *piggyback*).
+- **Aturan main:** semua angka diterima dan disimpan (bahan notify/alert) — suhu 120 pun masuk.
+  Server hanya menolak bila format rusak (bukan angka).
+- **Jawaban server:** `{ "ok": true, "ts": 1791642751483, "command": {...}, "alerts": ["suhu_tinggi_turunkan"] }` —
+  perintah terbaru + daftar alert ikut ditempel di jawaban supaya alat hemat request (*piggyback*).
+  Alert: `suhu_tinggi_turunkan` (suhu ≥ ambang, default 30), `hum_tinggi` (hum ≥ 70), `hujan`.
 
 ## 2. HP melihat kondisi terakhir — `GET /api/latest/dome-01` 🌡️
 
@@ -80,7 +82,7 @@ rahasia** (`INGEST_KEY`) supaya orang asing tidak bisa mengutak-atik alat.
 | Kode | Arti | Penyebab umum |
 |---|---|---|
 | `200` + `{"ok":true,...}` | Berhasil | — |
-| `400` | Data ditolak | Suhu/hum di luar batas, format tanggal salah |
+| `400` | Format rusak | Bukan angka/boolean (nilai ekstrem tetap diterima) |
 | `401` | Tidak berhak | Kunci salah / tidak dikirim (hanya endpoint 🔒) |
 | `404` | Tidak ada | Alat belum pernah kirim data, atau salah alamat |
 

@@ -47,7 +47,7 @@ CREATE TABLE commands (
 ## Endpoint
 | Method | URL | Auth | Catatan |
 |---|---|---|---|
-| POST | `/api/ingest` | Bearer INGEST_KEY | validasi → INSERT → return `{ok, ts, command}` piggyback |
+| POST | `/api/ingest` | Bearer INGEST_KEY | terima semua angka → INSERT → return `{ok, ts, command, alerts[]}` piggyback |
 | GET | `/api/latest/:device` | publik | 1 baris `ORDER BY ts_server DESC LIMIT 1` |
 | GET | `/api/history/:device?date=` | publik | max **100 titik**, `date` format YYYY-MM-DD **WIB** |
 | GET | `/api/command/:device` | publik | baca perintah |
@@ -56,9 +56,10 @@ CREATE TABLE commands (
 | GET | `/` atau `/dashboard?device=` | publik | HTML darurat dipertahankan, update teks "Workers + D1" |
 
 ## Validasi ingest (ikut base)
-- `deviceId`: string 1–32 char
-- suhu −20..80, hum 0..100, `hujan` boolean opsional, `exhaustOn` boolean
-- Gagal → 400 + pesan; tanpa key → 401
+- `deviceId`: string 1–32 char; suhu/hum angka bebas (ekstrem TIDAK ditolak — bahan notify/alert)
+- `hujan` boolean opsional, `exhaustOn` boolean; 400 hanya bila format rusak; tanpa key → 401
+- Respons ingest: `{ok, ts, command, alerts[]}` — alerts: `suhu_tinggi_turunkan` (suhu ≥ tempMax),
+  `hum_tinggi` (hum ≥ humMax), `hujan`; ambang ikut perintah device (default tempMax 30, humMax 70)
 - Migrasi: `0002` (kadar nullable + hujan), `0003` (hapus suhu_luar/hum_luar/kadar + kolom luar/kadar daily_agg)
 
 ## Aturan WIB

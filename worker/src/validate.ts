@@ -12,27 +12,38 @@ const LIMITS = {
 
 const isNum = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
 
+// Data TIDAK ditolak karena nilai ekstrem (bahan notify/alert). Ditolak hanya
+// bila format rusak (bukan angka / boolean). Ambang alert ikut perintah device.
 export function validReading(r: Record<string, unknown>): boolean {
 	return (
 		typeof r.deviceId === 'string' &&
 		r.deviceId.length >= LIMITS.deviceMin &&
 		r.deviceId.length <= LIMITS.deviceMax &&
 		isNum(r.suhuDalam) &&
-		(r.suhuDalam as number) > LIMITS.suhuMin &&
-		(r.suhuDalam as number) < LIMITS.suhuMax &&
 		isNum(r.humDalam) &&
-		(r.humDalam as number) >= LIMITS.humMin &&
-		(r.humDalam as number) <= LIMITS.humMax &&
 		(r.hujan === undefined || typeof r.hujan === 'boolean') &&
 		typeof r.exhaustOn === 'boolean'
 	);
+}
+
+// Alert untuk notify: suhu/hum melewati ambang perintah + hujan.
+// Dipakai respons ingest; bukan penolakan.
+export function evaluasiAlert(
+	r: { suhuDalam: number; humDalam: number; hujan: boolean },
+	cmd: { tempMax: number; humMax: number },
+): string[] {
+	const a: string[] = [];
+	if (r.suhuDalam >= cmd.tempMax) a.push('suhu_tinggi_turunkan');
+	if (r.humDalam >= cmd.humMax) a.push('hum_tinggi');
+	if (r.hujan) a.push('hujan');
+	return a;
 }
 
 export function parseCommand(c: Partial<Command>): Command {
 	return {
 		exhaustOverride: c.exhaustOverride === 'on' || c.exhaustOverride === 'off' ? c.exhaustOverride : 'auto',
 		autoMode: c.autoMode ?? true,
-		tempMax: typeof c.tempMax === 'number' ? c.tempMax : 40,
+		tempMax: typeof c.tempMax === 'number' ? c.tempMax : 30,
 		humMax: typeof c.humMax === 'number' ? c.humMax : 70,
 		updatedAt: Date.now(),
 	};

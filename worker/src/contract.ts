@@ -34,7 +34,7 @@ export interface Command {
 export const DEFAULT_CMD: Command = {
 	exhaustOverride: 'auto',
 	autoMode: true,
-	tempMax: 40,
+	tempMax: 30,
 	humMax: 70,
 	updatedAt: 0,
 };
@@ -42,13 +42,14 @@ export const DEFAULT_CMD: Command = {
 // Spesifikasi HTTP mesin-baca untuk di-fetch frontend (GET /api/spec).
 // Satu-satunya sumber kebenaran selain kode routing; docs/*.md mengikuti ini.
 export const API_SPEC = {
-	version: 4,
+	version: 5,
 	base: 'https://ngopi-smartdome.oxelmour.workers.dev',
 	device: 'dome-01',
 	auth: 'GET publik tanpa key; POST ingest/command Bearer INGEST_KEY (server-side saja)',
-	limits: { suhuMin: -20, suhuMax: 80, humMin: 0, humMax: 100, offlineAfterMs: 120000, historyMax: 100, exportMax: 1440 },
+	limits: { humMin: 0, humMax: 100, alertSuhuDefault: 30, alertHumDefault: 70, offlineAfterMs: 120000, historyMax: 100, exportMax: 1440 },
+	policy: 'data ekstrem TIDAK ditolak (bahan notify/alert); 400 hanya untuk format rusak. Respons ingest membawa alerts[]: suhu_tinggi_turunkan | hum_tinggi | hujan.',
 	endpoints: [
-		{ method: 'POST', path: '/api/ingest', auth: true, body: ['deviceId', 'suhuDalam', 'humDalam', 'hujan?', 'exhaustOn', 'ts_device?'], returns: '{ok, ts, command} piggyback' },
+		{ method: 'POST', path: '/api/ingest', auth: true, body: ['deviceId', 'suhuDalam', 'humDalam', 'hujan?', 'exhaustOn', 'ts_device?'], returns: '{ok, ts, command, alerts[]} piggyback' },
 		{ method: 'GET', path: '/api/latest/:device', auth: false, returns: '{ok, reading}' },
 		{ method: 'GET', path: '/api/history/:device?date=YYYY-MM-DD', auth: false, returns: '{ok, device, date, count, readings[]} max 100, tanggal WIB' },
 		{ method: 'GET', path: '/api/command/:device', auth: false, returns: '{ok, command}' },
