@@ -3,7 +3,7 @@ import { Command, DEFAULT_CMD } from './contract';
 // Batas validasi ingest (ikut base R2, dikunci SPEC).
 const LIMITS = {
 	suhuMin: -20,
-	suhuMax: 100,
+	suhuMax: 80,
 	humMin: 0,
 	humMax: 100,
 	deviceMin: 1,

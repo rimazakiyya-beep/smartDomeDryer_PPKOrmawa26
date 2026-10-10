@@ -42,11 +42,11 @@ export const DEFAULT_CMD: Command = {
 // Spesifikasi HTTP mesin-baca untuk di-fetch frontend (GET /api/spec).
 // Satu-satunya sumber kebenaran selain kode routing; docs/*.md mengikuti ini.
 export const API_SPEC = {
-	version: 3,
+	version: 4,
 	base: 'https://ngopi-smartdome.oxelmour.workers.dev',
 	device: 'dome-01',
 	auth: 'GET publik tanpa key; POST ingest/command Bearer INGEST_KEY (server-side saja)',
-	limits: { suhuMin: -20, suhuMax: 100, humMin: 0, humMax: 100, offlineAfterMs: 120000, historyMax: 100, exportMax: 1440 },
+	limits: { suhuMin: -20, suhuMax: 80, humMin: 0, humMax: 100, offlineAfterMs: 120000, historyMax: 100, exportMax: 1440 },
 	endpoints: [
 		{ method: 'POST', path: '/api/ingest', auth: true, body: ['deviceId', 'suhuDalam', 'humDalam', 'hujan?', 'exhaustOn', 'ts_device?'], returns: '{ok, ts, command} piggyback' },
 		{ method: 'GET', path: '/api/latest/:device', auth: false, returns: '{ok, reading}' },

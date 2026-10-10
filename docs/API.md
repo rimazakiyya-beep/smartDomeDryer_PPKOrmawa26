@@ -33,7 +33,7 @@ rahasia** (`INGEST_KEY`) supaya orang asing tidak bisa mengutak-atik alat.
 ```json
 {"deviceId":"dome-01","suhuDalam":38.2,"humDalam":64.0,"hujan":false,"exhaustOn":true}
 ```
-- **Aturan main:** suhu harus −20..100, hum 0..100. Di luar itu server menolak (`400`).
+- **Aturan main:** suhu harus −20..80, hum 0..100. Di luar itu server menolak (`400`).
 - **Jawaban server:** `{ "ok": true, "ts": 1791642751483, "command": {...} }` — perintah terbaru ikut
   ditempel di jawaban supaya alat hemat 1x tanya (disebut *piggyback*).
 

@@ -57,7 +57,7 @@ CREATE TABLE commands (
 
 ## Validasi ingest (ikut base)
 - `deviceId`: string 1–32 char
-- suhu −20..100, hum 0..100, `hujan` boolean opsional, `exhaustOn` boolean
+- suhu −20..80, hum 0..100, `hujan` boolean opsional, `exhaustOn` boolean
 - Gagal → 400 + pesan; tanpa key → 401
 - Migrasi: `0002` (kadar nullable + hujan), `0003` (hapus suhu_luar/hum_luar/kadar + kolom luar/kadar daily_agg)
 
