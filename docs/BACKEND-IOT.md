@@ -1,5 +1,10 @@
 # Backend + IoT — NGOPI Smart Dome Dryer
 
+> **LAMA (pre-v6):** payload masih `exhaustOn` tunggal + Bearer INGEST_KEY. Kontrak kini
+> **v6** (2 exhaust `exhaust1On/exhaust2On`, tanpa kunci) — ikuti `docs/API.md`,
+> `API-CONTRACT-FRONTEND.md`, dan `docs/PROMPT-INTEGRASI-IOT.md`. Dokumen ini hanya arsip
+> pola desain awal.
+
 Stack: ESP32 (v2) → Cloudflare Worker + D1 → dashboard bawaan Worker. Web Svelte + Telegram opsional.
 
 ## 1. Arsitektur

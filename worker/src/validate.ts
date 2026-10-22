@@ -1,4 +1,4 @@
-import { Command, DEFAULT_CMD } from './contract';
+import { Command, DEFAULT_CMD, ALERT_THRESHOLDS } from './contract';
 
 // Batas validasi ingest (ikut base R2, dikunci SPEC).
 const LIMITS = {
@@ -11,9 +11,10 @@ const LIMITS = {
 } as const;
 
 const isNum = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+const isBool = (v: unknown) => typeof v === 'boolean';
 
 // Data TIDAK ditolak karena nilai ekstrem (bahan notify/alert). Ditolak hanya
-// bila format rusak (bukan angka / boolean). Ambang alert ikut perintah device.
+// bila format rusak (bukan angka / boolean). Ambang alert konstanta.
 export function validReading(r: Record<string, unknown>): boolean {
 	return (
 		typeof r.deviceId === 'string' &&
@@ -21,49 +22,28 @@ export function validReading(r: Record<string, unknown>): boolean {
 		r.deviceId.length <= LIMITS.deviceMax &&
 		isNum(r.suhuDalam) &&
 		isNum(r.humDalam) &&
-		(r.hujan === undefined || typeof r.hujan === 'boolean') &&
-		typeof r.exhaustOn === 'boolean'
+		(r.hujan === undefined || isBool(r.hujan)) &&
+		isBool(r.exhaust1On) &&
+		isBool(r.exhaust2On)
 	);
 }
 
-// Alert untuk notify: suhu/hum melewati ambang perintah + hujan.
+// Alert untuk notify: suhu/hum melewati ambang konstanta + hujan.
 // Dipakai respons ingest; bukan penolakan.
-export function evaluasiAlert(
-	r: { suhuDalam: number; humDalam: number; hujan: boolean },
-	cmd: { tempMax: number; humMax: number },
-): string[] {
+export function evaluasiAlert(r: { suhuDalam: number; humDalam: number; hujan: boolean }): string[] {
 	const a: string[] = [];
-	if (r.suhuDalam >= cmd.tempMax) a.push('suhu_tinggi_turunkan');
-	if (r.humDalam >= cmd.humMax) a.push('hum_tinggi');
+	if (r.suhuDalam >= ALERT_THRESHOLDS.suhuMax) a.push('suhu_tinggi_turunkan');
+	if (r.humDalam >= ALERT_THRESHOLDS.humMax) a.push('hum_tinggi');
 	if (r.hujan) a.push('hujan');
 	return a;
 }
 
 export function parseCommand(c: Partial<Command>): Command {
 	return {
-		exhaustOverride: c.exhaustOverride === 'on' || c.exhaustOverride === 'off' ? c.exhaustOverride : 'auto',
-		autoMode: c.autoMode ?? true,
-		tempMax: typeof c.tempMax === 'number' ? c.tempMax : 30,
-		humMax: typeof c.humMax === 'number' ? c.humMax : 70,
+		exhaust1Override: c.exhaust1Override === 'on' || c.exhaust1Override === 'off' ? c.exhaust1Override : DEFAULT_CMD.exhaust1Override,
+		exhaust2Override: c.exhaust2Override === 'on' || c.exhaust2Override === 'off' ? c.exhaust2Override : DEFAULT_CMD.exhaust2Override,
 		updatedAt: Date.now(),
 	};
-}
-
-export async function keysEqual(a: string, b: string): Promise<boolean> {
-	const ea = new TextEncoder().encode(a);
-	const eb = new TextEncoder().encode(b);
-	if (ea.length !== eb.length) return false;
-	// Perbandingan waktu-konstan manual (SubtleCrypto tidak punya timingSafeEqual).
-	let diff = 0;
-	for (let i = 0; i < ea.length; i++) diff |= ea[i] ^ eb[i];
-	return diff === 0;
-}
-
-export async function requireIngestKey(req: Request, key: string | undefined): Promise<boolean> {
-	const h = req.headers.get('authorization') ?? '';
-	const token = h.startsWith('Bearer ') ? h.slice(7) : '';
-	if (!token || !key) return false;
-	return await keysEqual(token, key);
 }
 
 // Tanggal WIB (UTC+7) format YYYY-MM-DD — dipakai daily_agg, ?date=, penutup hari cron.

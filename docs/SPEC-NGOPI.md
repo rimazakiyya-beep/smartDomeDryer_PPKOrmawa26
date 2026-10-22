@@ -61,13 +61,15 @@ kontrak bersama), lalu eksekusi berurutan worker → cron → firmware → web �
 - **Struktur worker baru (4 file, ditulis dari nol):** routing, modul query D1, modul
   validasi, modul kontrak bersama. Satu migrasi `0001_init.sql` untuk ketiga tabel.
   Toolchain ikut base lama (wrangler ^4), tanpa upgrade.
-- **Schema D1** (keputusan grill, mengkodekan pilihan lebih tepat daripada prosa):
-  readings (device, ts_device, ts_server, suhu_dalam, hum_dalam, suhu_luar, hum_luar,
-  kadar, exhaust_on; index device+ts_server), daily_agg (device, date WIB, n, avg 4 sensor,
-  kadar min/max/last, exhaust_duty), commands (device PK, override, auto_mode, temp_max,
-  hum_max, updated_at). Tanpa tabel latest — latest = query `ORDER BY ts_server DESC LIMIT 1`.
+- **Schema D1** (final v6, hasil migrasi 0001→0004; mengkodekan pilihan lebih tepat daripada
+  prosa): readings (device, ts_device, ts_server, suhu_dalam, hum_dalam, hujan, exhaust1_on,
+  exhaust2_on; index device+ts_server), daily_agg (device, date WIB, n, avg_suhu_dalam,
+  avg_hum_dalam, exhaust1_duty, exhaust2_duty), commands (device PK, exhaust1_override,
+  exhaust2_override, updated_at). Tanpa tabel latest — latest = query `ORDER BY ts_server
+  DESC LIMIT 1` (v3 membuang suhu_luar/hum_luar/kadar; v6 memangkas command jadi dua override).
 - **Waktu kebenaran = ts_server;** ts_device disimpan untuk audit. Tanggal harian = WIB (UTC+7).
-- **Auth:** baca publik; tulis (ingest + command) satu Bearer INGEST_KEY.
+- **Auth (revisi v6):** semua endpoint terbuka tanpa kunci; INGEST_KEY dihapus end-to-end —
+  keamanan (token / Cloudflare Access) disetor belakangan tanpa ubah kontrak.
 - **Cron `0 16 * * *`** (= 23:00 WIB): agregat hari WIB berjalan + hapus mentah >90 hari.
   Device tanpa data dilewati (tanpa baris n=0). Cron 5 menit dihapus; prediksi
   `(kadar−16)×0.5` dihitung on-the-fly di latest.

@@ -1,16 +1,22 @@
 // NGOPI Smart Dome Dryer - Cloudflare Workers + D1 backend.
-// Migrasi dari base R2 (iot-prototype/cloudflare). Struktur: routing di sini,
-// query di db.ts, validasi di validate.ts, kontrak di contract.ts.
+// Struktur: routing + CORS di sini, query di db.ts, validasi di validate.ts,
+// kontrak di contract.ts (spec v6: 2 relay = 2 exhaust independen, tanpa auth).
 
 import { API_SPEC, Env } from './contract';
 import { OPENAPI_DOC, docsHtml } from './openapi';
 import { getHistory, getLatest, insertReading, listDevices, readCommand, writeCommand } from './db';
-import { evaluasiAlert, parseCommand, requireIngestKey, validReading, wibDate, wibDayRange } from './validate';
+import { evaluasiAlert, parseCommand, validReading, wibDate, wibDayRange } from './validate';
+
+const CORS = {
+	'Access-Control-Allow-Origin': '*',
+	'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+	'Access-Control-Allow-Headers': 'Content-Type',
+} as const;
 
 function json(data: unknown, status = 200): Response {
 	return new Response(JSON.stringify(data), {
 		status,
-		headers: { 'content-type': 'application/json; charset=utf-8' },
+		headers: { 'content-type': 'application/json; charset=utf-8', ...CORS },
 	});
 }
 
@@ -21,6 +27,9 @@ export default {
 		try {
 			const url = new URL(req.url);
 			const path = url.pathname;
+
+			// Preflight CORS untuk browser (GET/POST /api/* langsung dipanggil Pages).
+			if (req.method === 'OPTIONS' && path.startsWith('/api/')) return new Response(null, { status: 204, headers: CORS });
 
 			// --- Dashboard HP sederhana (fallback bila Pages down) ---
 			if (req.method === 'GET' && (path === '/' || path === '/dashboard')) {
@@ -38,22 +47,22 @@ export default {
 			if (req.method === 'GET' && path === '/docs')
 				return new Response(docsHtml(), { headers: { 'content-type': 'text/html; charset=utf-8' } });
 
-			// --- ESP32 kirim sensor (hanya suhu dalam + hujan) ---
+			// --- ESP32 kirim sensor (DHT dalam + hujan + status 2 exhaust) ---
 			if (req.method === 'POST' && path === '/api/ingest') {
-				if (!(await requireIngestKey(req, env.INGEST_KEY))) return err('unauthorized', 401);
 				let body: Record<string, unknown>;
 				try {
 					body = (await req.json()) as Record<string, unknown>;
 				} catch {
 					return err('invalid json');
 				}
-				if (!validReading(body)) return err('invalid reading (format suhu/hum/hujan/exhaustOn rusak)');
+				if (!body || typeof body !== 'object' || Array.isArray(body)) return err('invalid json');
+				if (!validReading(body)) return err('invalid reading (format suhu/hum/hujan/exhaust1On/exhaust2On rusak)');
 				const ts = Date.now();
 				const device = body.deviceId as string;
 				const suhuDalam = body.suhuDalam as number;
 				const humDalam = body.humDalam as number;
 				const hujan = body.hujan === true;
-				// Perintah dibaca dulu: ambangnya dipakai alert (bukan untuk menolak data).
+				// Perintah dibaca dulu: tidak dipakai untuk menolak data.
 				const command = await readCommand(env, device);
 				await insertReading(env, {
 					device,
@@ -62,10 +71,11 @@ export default {
 					suhuDalam,
 					humDalam,
 					hujan,
-					exhaustOn: body.exhaustOn as boolean,
+					exhaust1On: body.exhaust1On as boolean,
+					exhaust2On: body.exhaust2On as boolean,
 				});
 				// Piggyback command + alerts agar ESP32/web hemat request.
-				const alerts = evaluasiAlert({ suhuDalam, humDalam, hujan }, command);
+				const alerts = evaluasiAlert({ suhuDalam, humDalam, hujan });
 				return json({ ok: true, ts, command, alerts });
 			}
 
@@ -77,19 +87,20 @@ export default {
 				return json({ ok: true, reading });
 			}
 
-			// --- HP baca/ubah perintah exhaust ---
+			// --- HP baca/ubah perintah 2 exhaust (POST terbuka, CORS aktif) ---
 			if (path.startsWith('/api/command/')) {
 				const device = decodeURIComponent(path.slice('/api/command/'.length)).trim() || env.DEVICE_DEFAULT;
 				if (req.method === 'GET') return json({ ok: true, command: await readCommand(env, device) });
 				if (req.method === 'POST') {
-					if (!(await requireIngestKey(req, env.INGEST_KEY))) return err('unauthorized', 401);
 					let c: Record<string, unknown>;
 					try {
 						c = (await req.json()) as Record<string, unknown>;
 					} catch {
 						return err('invalid json');
 					}
-					const cmd = parseCommand(c);
+					if (!c || typeof c !== 'object' || Array.isArray(c)) return err('invalid json');
+					// POST mengganti seluruh command: kirim kedua field.
+					const cmd = parseCommand(c as { exhaust1Override?: 'auto' | 'on' | 'off'; exhaust2Override?: 'auto' | 'on' | 'off' });
 					await writeCommand(env, device, cmd);
 					return json({ ok: true, command: cmd });
 				}
@@ -105,19 +116,21 @@ export default {
 				return json({ ok: true, device, date, count: readings.length, readings });
 			}
 
-			// --- Export CSV mentah hari WIB (max 1440 baris), format base lama ---
+			// --- Export CSV mentah hari WIB (max 1440 baris), format v6 ---
 			if (req.method === 'GET' && path.startsWith('/api/export/')) {
 				const device = decodeURIComponent(path.slice('/api/export/'.length)).trim() || env.DEVICE_DEFAULT;
 				const date = url.searchParams.get('date') ?? wibDate(Date.now());
 				const range = wibDayRange(date);
 				if (!range) return err('format date harus YYYY-MM-DD');
 				const readings = await getHistory(env, device, range.start, range.end, 1440);
-				const rows = ['ts,suhuDalam,humDalam,hujan,exhaustOn'];
-				for (const r of readings) rows.push(`${r.ts},${r.suhuDalam},${r.humDalam},${r.hujan ? 1 : 0},${r.exhaustOn ? 1 : 0}`);
+				const rows = ['ts,suhuDalam,humDalam,hujan,exhaust1On,exhaust2On'];
+				for (const r of readings)
+					rows.push(`${r.ts},${r.suhuDalam},${r.humDalam},${r.hujan ? 1 : 0},${r.exhaust1On ? 1 : 0},${r.exhaust2On ? 1 : 0}`);
 				return new Response(rows.join('\n'), {
 					headers: {
 						'content-type': 'text/csv; charset=utf-8',
 						'content-disposition': `attachment; filename="${device}-${date}.csv"`,
+						...CORS,
 					},
 				});
 			}
@@ -140,19 +153,20 @@ export default {
 				try {
 					const agg = await env.DB.prepare(
 						`SELECT COUNT(*) AS n, AVG(suhu_dalam) AS t_in, AVG(hum_dalam) AS h_in,
-						        AVG(exhaust_on) AS duty
+						        AVG(exhaust1_on) AS d1, AVG(exhaust2_on) AS d2
 						 FROM readings WHERE device = ? AND ts_server >= ? AND ts_server < ?`,
 					)
 						.bind(device, range.start, range.end)
-						.first<{ n: number; t_in: number | null; h_in: number | null; duty: number | null }>();
+						.first<{ n: number; t_in: number | null; h_in: number | null; d1: number | null; d2: number | null }>();
 					if (!agg || agg.n === 0) continue; // hari kosong dilewati
 					await env.DB.prepare(
-						`INSERT INTO daily_agg (device, date, n, avg_suhu_dalam, avg_hum_dalam, exhaust_duty)
-						 VALUES (?, ?, ?, ?, ?, ?)
+						`INSERT INTO daily_agg (device, date, n, avg_suhu_dalam, avg_hum_dalam, exhaust1_duty, exhaust2_duty)
+						 VALUES (?, ?, ?, ?, ?, ?, ?)
 						 ON CONFLICT(device, date) DO UPDATE SET n=excluded.n, avg_suhu_dalam=excluded.avg_suhu_dalam,
-						   avg_hum_dalam=excluded.avg_hum_dalam, exhaust_duty=excluded.exhaust_duty`,
+						   avg_hum_dalam=excluded.avg_hum_dalam, exhaust1_duty=excluded.exhaust1_duty,
+						   exhaust2_duty=excluded.exhaust2_duty`,
 					)
-						.bind(device, today, agg.n, agg.t_in, agg.h_in, agg.duty)
+						.bind(device, today, agg.n, agg.t_in, agg.h_in, agg.d1, agg.d2)
 						.run();
 					console.log(JSON.stringify({ msg: 'cron agg ok', device, date: today, n: agg.n }));
 				} catch (e) {
@@ -179,9 +193,10 @@ function dashboardHtml(device: string): string {
 <div>Suhu dalam<div class="v"><span id="t">-</span> C</div></div>
 <div>Kelembapan<div class="v"><span id="h">-</span> %</div></div>
 <div>Hujan<div class="v" id="rn">-</div></div>
-<div>Exhaust<div class="v" id="e">-</div></div>
+<div>Exhaust 1<div class="v" id="e1">-</div></div>
+<div>Exhaust 2<div class="v" id="e2">-</div></div>
 </div></div>
-<div class="card"><b>Hari ini (max 100 titik)</b> <small id="cnt"></small><div style="overflow:auto"><table><thead><tr><th>Jam (WIB)</th><th>Suhu</th><th>Hum</th><th>Hjn</th><th>Exh</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="card"><b>Hari ini (max 100 titik)</b> <small id="cnt"></small><div style="overflow:auto"><table><thead><tr><th>Jam (WIB)</th><th>Suhu</th><th>Hum</th><th>Hjn</th><th>Exh1</th><th>Exh2</th></tr></thead><tbody id="rows"></tbody></table></div>
 <div><a id="csv" href="#">Unduh CSV hari ini (Lampiran 14)</a></div></div>
 <script>
 const DEV="${device}";
@@ -191,13 +206,13 @@ async function load(){
     const r=await fetch('/api/latest/'+DEV); const j=await r.json();
     if(j.ok){ const d=j.reading;
       t.textContent=d.suhuDalam; h.textContent=d.humDalam;
-      rn.textContent=d.hujan?'YA':'tidak'; e.textContent=d.exhaustOn?'ON':'OFF';
+      rn.textContent=d.hujan?'YA':'tidak'; e1.textContent=d.exhaust1On?'ON':'OFF'; e2.textContent=d.exhaust2On?'ON':'OFF';
       upd.textContent='Pembaruan: '+new Date(d.ts).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'});
       st.textContent=(Date.now()-d.ts>120000)?'OFFLINE':'ONLINE';
     } else { upd.textContent=j.error||'belum ada data'; }
     const h2=await (await fetch('/api/history/'+DEV)).json();
     if(h2.ok){ cnt.textContent=h2.count+' titik';
-      rows.innerHTML=h2.readings.slice(-20).reverse().map(x=>'<tr><td>'+fmtT(x.ts)+'</td><td>'+x.suhuDalam+'</td><td>'+x.humDalam+'</td><td>'+(x.hujan?'1':'0')+'</td><td>'+(x.exhaustOn?'1':'0')+'</td></tr>').join('');
+      rows.innerHTML=h2.readings.slice(-20).reverse().map(x=>'<tr><td>'+fmtT(x.ts)+'</td><td>'+x.suhuDalam+'</td><td>'+x.humDalam+'</td><td>'+(x.hujan?'1':'0')+'</td><td>'+(x.exhaust1On?'1':'0')+'</td><td>'+(x.exhaust2On?'1':'0')+'</td></tr>').join('');
       const today=new Date(Date.now()+7*3600e3).toISOString().slice(0,10);
       csv.href='/api/export/'+DEV+'?date='+today;
     }
