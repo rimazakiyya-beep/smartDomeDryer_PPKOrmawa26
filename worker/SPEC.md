@@ -102,6 +102,7 @@ CREATE TABLE log_events (
 | GET | `/api/export/:device?date=` | CSV `ts,suhuDalam,humDalam,hujan,exhaust1On,exhaust2On,kadar_model`, max 1440 baris, `date` WIB |
 | GET | `/` atau `/dashboard?device=` | HTML darurat (2 kolom exhaust + kadar model), dipoll 10s |
 | GET | `/api/spec`, `/api/openapi.json`, `/docs` | kontrak + Swagger |
+| GET | `/iot` (alias `/docs/iot`, `/iot.html`) | halaman statis panduan konsumsi API untuk tim IoT (bukan endpoint data; tidak memengaruhi versi kontrak) |
 
 ## Command v6
 - `{exhaust1Override: auto|on|off, exhaust2Override: auto|on|off, updatedAt}` (flat)
