@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panduan API untuk IoT — dome-01</title>
+<style>
+:root{--krem:#F5EFE6;--cokelat:#4A2C17;--teks:#5D4A38;--garis:#D8CBBB}
+body{margin:0;background:var(--krem);color:var(--teks);font:16px/1.65 Georgia,serif}
+main{max-width:860px;margin:0 auto;padding:48px 22px}
+h1{color:var(--cokelat);font-size:1.9em;line-height:1.25;border-bottom:3px solid var(--garis);padding-bottom:12px}
+h2{color:var(--cokelat);margin-top:2em;padding-left:10px;border-left:5px solid var(--garis)}
+blockquote{background:#EDE4D6;border-left:5px solid var(--garis);margin:0;padding:14px 18px;border-radius:10px}
+table{border-collapse:collapse;width:100%;margin:1em 0;font-size:.95em}
+th,td{border:1px solid var(--garis);padding:8px 12px;text-align:left}
+th{background:#EDE4D6;color:var(--cokelat)}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.9em;background:#EDE4D6;padding:2px 6px;border-radius:6px;color:#7A4A1F}
+pre{background:#2B2118;color:#F5EFE6;border-radius:10px;padding:16px 20px;overflow:auto}
+pre code{background:none;color:#EFE4D0;padding:0}
+em{color:#8C6239}
+</style>
+</head>
+<body><main><h1>Panduan Konsumsi API Backend untuk IoT (alat dome-01)</h1>
+<blockquote>
+<p>Dokumen ini untuk tim pengembangan IoT/alat. Disimpan di <code>project/docs/</code>
+dengan sengaja agar tidak menyentuh folder firmware mana pun. Firmware tidak
+diubah oleh dokumen ini — ini acuan bagi tim/agent yang mengembangkan alat.</p>
+</blockquote>
+<p>Alat HANYA memakai 2 endpoint: <code>POST /api/ingest</code> dan <code>GET /api/command/:device</code>.
+Keduanya tidak berubah dari spec v6 ke v7. Endpoint v7 (model, sesi, log,
+export) adalah urusan dashboard/HP — bukan urusan alat.</p>
+<ul>
+<li>Base: <code>https://ngopi-smartdome.oxelmour.workers.dev</code></li>
+<li>Device id: <code>dome-01</code> (bisa di-hardcode)</li>
+<li>Tanpa auth, HTTPS (443), semua respons JSON kecuali /api/export (CSV).</li>
+<li>CORS dan keamanan API key tidak relevan untuk alat (bebas).</li>
+</ul>
+<h2>1. POST /api/ingest — kirim data + terima perintah (piggyback)</h2>
+<p>Header: <code>Content-Type: application/json</code>. Request tiap 60 detik:</p>
+<pre><code class="language-json">{
+  &quot;deviceId&quot;: &quot;dome-01&quot;,
+  &quot;suhuDalam&quot;: 36.9,
+  &quot;humDalam&quot;: 66,
+  &quot;hujan&quot;: false,
+  &quot;exhaust1On&quot;: true,
+  &quot;exhaust2On&quot;: false
+}
+</code></pre>
+<p>Aturan field:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Sumber</th>
+<th>Catatan</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>suhuDalam</code></td>
+<td>DHT22</td>
+<td>°C</td>
+</tr>
+<tr>
+<td><code>humDalam</code></td>
+<td>DHT22</td>
+<td>%RH</td>
+</tr>
+<tr>
+<td><code>hujan</code></td>
+<td>sensor raindrop</td>
+<td>boolean, <code>nilaiADC &lt; threshold</code> → true. WAJIB dari sensor, bukan dari RH</td>
+</tr>
+<tr>
+<td><code>exhaust1On</code> / <code>exhaust2On</code></td>
+<td>status relay saat ini</td>
+<td>LAPORAN, bukan perintah. Alat tidak pernah kirim override</td>
+</tr>
+<tr>
+<td><code>ts_device</code></td>
+<td>opsional</td>
+<td>epoch ms; worker memakai timestamp SERVER sebagai kebenaran</td>
+</tr>
+</tbody></table>
+<p>Respons 200 — ini bagian paling penting untuk alat:</p>
+<pre><code class="language-json">{
+  &quot;ok&quot;: true,
+  &quot;ts&quot;: 1793323794781,
+  &quot;command&quot;: { &quot;exhaust1Override&quot;: &quot;off&quot;, &quot;exhaust2Override&quot;: &quot;off&quot; },
+  &quot;alerts&quot;: [&quot;suhu_tinggi_turunkan&quot;]
+}
+</code></pre>
+<ul>
+<li><code>ts</code> = epoch ms server (UTC) → basis sinkronisasi jam alat (WIB = +7 jam).</li>
+<li><code>command</code> = perintah terbaru → langsung diterapkan (piggyback; tidak perlu
+menunggu GET command).</li>
+<li><code>alerts</code> = daftar alert untuk LCD/buzzer: <code>suhu_tinggi_turunkan</code>
+(suhu ≥ 30), <code>hum_tinggi</code> (RH ≥ 70), <code>hujan</code>.</li>
+<li>Validasi: hanya FORMAT rusak yang ditolak (400). Nilai ekstrem (suhu 70, RH 0)
+tetap diterima → muncul sebagai alert, bukan reject.</li>
+</ul>
+<h2>2. GET /api/command/:device — cek on/off fan</h2>
+<p>POLL TIAP 5 DETIK (syarat utama agar klik OFF/ON di dashboard sampai relay
+≤ 5 detik; 15 detik masih oke tapi kelamaan menurut keputusan).</p>
+<pre><code class="language-json">{ &quot;ok&quot;: true, &quot;command&quot;: { &quot;exhaust1Override&quot;: &quot;on&quot;, &quot;exhaust2Override&quot;: &quot;off&quot;, &quot;updatedAt&quot;: 1793469002961 } }
+</code></pre>
+<p>GET GET ini MURAH (tanpa menulis DB) dan boleh dipanggil 3–5 detik sekali
+tanpa beban. Field kosong/tidak ada → pertahankan nilai override lama.</p>
+<h2>3. Semantik Override</h2>
+<table>
+<thead>
+<tr>
+<th>Nilai</th>
+<th>Relay exhaust</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>auto</code></td>
+<td>Logika lokal alat yang menentukan (aturan hujan/suhu versi firmware; sensor menang)</td>
+</tr>
+<tr>
+<td><code>on</code></td>
+<td>Relay WAJIB MENYALA — menimpa hujan/suhu lokal</td>
+</tr>
+<tr>
+<td><code>off</code></td>
+<td>Relay WAJIB MATI — menimpa hujan/suhu lokal</td>
+</tr>
+</tbody></table>
+<p>Alat = konsumen perintah, bukan pengirim. Yang boleh mengubah override adalah
+dashboard/HP lewat <code>POST /api/command/dome-01</code> (yang selalu mengirim dua field).</p>
+<h2>4. Saat WiFi terputus</h2>
+<ul>
+<li>Reconnect tiap ~30 s. Tidak ada antrean offline; HTTP gagal → log Serial,
+coba lagi di giliran berikutnya.</li>
+<li>Alat diam berjam-jam TIDAK merusak: worker menghitung kadar_model dengan
+Δt di-cap maksimal 1 jam per langkah — tidak ada &quot;pengeringan fiktif&quot; yang
+dihitung dari gap panjang. Event <code>gap</code> di log aktivitas dashboard itu normal.</li>
+<li>Perintah <code>off</code> yang baru TIDAK hilang selama alat offline: tersimpan di
+backend (boleh berumur hari) dan langsung diterapkan saat alat online lagi.</li>
+</ul>
+<h2>5. Debug cepat (endpoint baca, aman dipukul kapan pun)</h2>
+<pre><code class="language-bash"># + model terakhir (untuk memastikan ingest alat masuk)
+curl https://ngopi-smartdome.oxelmour.workers.dev/api/latest/dome-01
+
+# perintah yang akan dibaca alat
+curl https://ngopi-smartdome.oxelmour.workers.dev/api/command/dome-01
+
+# events hari ini: sesi, gap, transisi exhaust, hujan, perintah
+curl &quot;https://ngopi-smartdome.oxelmour.workers.dev/api/log/dome-01?date=2026-11-01&quot;
+</code></pre>
+<p>Tanggal untuk history/log/export memakai WIB (UTC+7): <code>2026-11-01</code>.</p>
+<h2>6. Ringkasan siklus alat</h2>
+<ol>
+<li>Join WiFi (retry ~30 s).</li>
+<li>Loop: <code>POST /api/ingest</code> tiap 60 s → baca <code>command</code> + <code>alerts</code>.</li>
+<li>Sela-sela: <code>GET /api/command</code> tiap 5 s → perintah sampai lebih cepat.</li>
+<li>Terapkan override: <code>on</code>/<code>off</code> menang, <code>auto</code> = aturan lokal.</li>
+<li>Tanpa state yang harus dipelihara — idempoten, aman reboot kapan pun.</li>
+</ol>
+</main></body>
+</html>
