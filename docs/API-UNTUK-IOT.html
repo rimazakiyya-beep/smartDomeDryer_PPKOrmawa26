@@ -22,9 +22,9 @@ em{color:#8C6239}
 </head>
 <body><main><h1>Panduan Konsumsi API Backend untuk IoT (alat dome-01)</h1>
 <blockquote>
-<p>Dokumen ini untuk tim pengembangan IoT/alat. Disimpan di <code>project/docs/</code>
-dengan sengaja agar tidak menyentuh folder firmware mana pun. Firmware tidak
-diubah oleh dokumen ini — ini acuan bagi tim/agent yang mengembangkan alat.</p>
+<p>Dokumen ini untuk tim pengembangan IoT/alat. Ditempatkan di <code>project/docs/</code>
+secara sengaja: satu-satunya acuan konsumsi API oleh alat — folder firmware
+tidak disentuh dokumen ini.</p>
 </blockquote>
 <p>Alat HANYA memakai 2 endpoint: <code>POST /api/ingest</code> dan <code>GET /api/command/:device</code>.
 Keduanya tidak berubah dari spec v6 ke v7. Endpoint v7 (model, sesi, log,
@@ -33,7 +33,8 @@ export) adalah urusan dashboard/HP — bukan urusan alat.</p>
 <li>Base: <code>https://ngopi-smartdome.oxelmour.workers.dev</code></li>
 <li>Device id: <code>dome-01</code> (bisa di-hardcode)</li>
 <li>Tanpa auth, HTTPS (443), semua respons JSON kecuali /api/export (CSV).</li>
-<li>CORS dan keamanan API key tidak relevan untuk alat (bebas).</li>
+<li>Timeout HTTP yang disarankan: 8 detik per panggilan; respons selalu punya <code>ok</code>.</li>
+<li>CORS dan API key tidak relevan untuk alat.</li>
 </ul>
 <h2>1. POST /api/ingest — kirim data + terima perintah (piggyback)</h2>
 <p>Header: <code>Content-Type: application/json</code>. Request tiap 60 detik:</p>
@@ -99,12 +100,18 @@ menunggu GET command).</li>
 tetap diterima → muncul sebagai alert, bukan reject.</li>
 </ul>
 <h2>2. GET /api/command/:device — cek on/off fan</h2>
-<p>POLL TIAP 5 DETIK (syarat utama agar klik OFF/ON di dashboard sampai relay
-≤ 5 detik; 15 detik masih oke tapi kelamaan menurut keputusan).</p>
+<p>Target: poll tiap 5 detik, sehingga klik OFF/ON di dashboard terlihat relay alat
+≤ 5 detik. 15 detik (standar lama) masih bekerja tapi kelamaan — keputusan tim 1 Nov 2026.</p>
+<blockquote>
+<p>STATUS IMPLEMENTASI: konstanta <code>CMD_POLL_EVERY</code> di firmware utama masih <code>15000</code>.
+Tim IoT tinggal mengubahnya menjadi <code>5000</code> (satu baris, tidak ada API yang berubah).</p>
+</blockquote>
 <pre><code class="language-json">{ &quot;ok&quot;: true, &quot;command&quot;: { &quot;exhaust1Override&quot;: &quot;on&quot;, &quot;exhaust2Override&quot;: &quot;off&quot;, &quot;updatedAt&quot;: 1793469002961 } }
 </code></pre>
-<p>GET GET ini MURAH (tanpa menulis DB) dan boleh dipanggil 3–5 detik sekali
-tanpa beban. Field kosong/tidak ada → pertahankan nilai override lama.</p>
+<p>GET ini murah (hanya baca, tidak menulis DB) dan boleh dipanggil tiap 3–5 detik
+tanpa beban. Field kosong/tidak ada → pertahankan nilai override lama.
+Kode status: <code>200</code> normal; <code>404/500</code> sementara → biarkan; siklus berikutnya
+mencoba lagi. Headers umum <code>Content-Type: application/json</code> dibawa worker.</p>
 <h2>3. Semantik Override</h2>
 <table>
 <thead>

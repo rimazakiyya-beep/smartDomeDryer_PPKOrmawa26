@@ -1,8 +1,8 @@
 # Panduan Konsumsi API Backend untuk IoT (alat dome-01)
 
-> Dokumen ini untuk tim pengembangan IoT/alat. Disimpan di `project/docs/`
-> dengan sengaja agar tidak menyentuh folder firmware mana pun. Firmware tidak
-> diubah oleh dokumen ini — ini acuan bagi tim/agent yang mengembangkan alat.
+> Dokumen ini untuk tim pengembangan IoT/alat. Ditempatkan di `project/docs/`
+> secara sengaja: satu-satunya acuan konsumsi API oleh alat — folder firmware
+> tidak disentuh dokumen ini.
 
 Alat HANYA memakai 2 endpoint: `POST /api/ingest` dan `GET /api/command/:device`.
 Keduanya tidak berubah dari spec v6 ke v7. Endpoint v7 (model, sesi, log,
@@ -11,7 +11,8 @@ export) adalah urusan dashboard/HP — bukan urusan alat.
 - Base: `https://ngopi-smartdome.oxelmour.workers.dev`
 - Device id: `dome-01` (bisa di-hardcode)
 - Tanpa auth, HTTPS (443), semua respons JSON kecuali /api/export (CSV).
-- CORS dan keamanan API key tidak relevan untuk alat (bebas).
+- Timeout HTTP yang disarankan: 8 detik per panggilan; respons selalu punya `ok`.
+- CORS dan API key tidak relevan untuk alat.
 
 ## 1. POST /api/ingest — kirim data + terima perintah (piggyback)
 
@@ -59,15 +60,20 @@ Respons 200 — ini bagian paling penting untuk alat:
 
 ## 2. GET /api/command/:device — cek on/off fan
 
-POLL TIAP 5 DETIK (syarat utama agar klik OFF/ON di dashboard sampai relay
-≤ 5 detik; 15 detik masih oke tapi kelamaan menurut keputusan).
+Target: poll tiap 5 detik, sehingga klik OFF/ON di dashboard terlihat relay alat
+≤ 5 detik. 15 detik (standar lama) masih bekerja tapi kelamaan — keputusan tim 1 Nov 2026.
+
+> STATUS IMPLEMENTASI: konstanta `CMD_POLL_EVERY` di firmware utama masih `15000`.
+> Tim IoT tinggal mengubahnya menjadi `5000` (satu baris, tidak ada API yang berubah).
 
 ```json
 { "ok": true, "command": { "exhaust1Override": "on", "exhaust2Override": "off", "updatedAt": 1793469002961 } }
 ```
 
-GET GET ini MURAH (tanpa menulis DB) dan boleh dipanggil 3–5 detik sekali
+GET ini murah (hanya baca, tidak menulis DB) dan boleh dipanggil tiap 3–5 detik
 tanpa beban. Field kosong/tidak ada → pertahankan nilai override lama.
+Kode status: `200` normal; `404/500` sementara → biarkan; siklus berikutnya
+mencoba lagi. Headers umum `Content-Type: application/json` dibawa worker.
 
 ## 3. Semantik Override
 
