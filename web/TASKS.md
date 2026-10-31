@@ -6,7 +6,7 @@ Urutan sesuai issue #5 (blocked by #2, #3, #4). Centang `[x]` saat selesai + ver
 
 - [ ] `npm create svelte@latest .` (skeleton) + `adapter-cloudflare`, Tailwind, Chart.js
 - [ ] `tailwind.config` isi design token Figma (krem/biru/hijau kopi)
-- [ ] Env Pages: `INGEST_KEY` + `WORKER_URL` (jangan commit)
+- [ ] Env Pages: `WORKER_URL` (jangan commit) — `INGEST_KEY` tidak ada lagi (spec v6)
 
 ## Fitur (sesuai web/SPEC.md)
 
@@ -14,7 +14,7 @@ Urutan sesuai issue #5 (blocked by #2, #3, #4). Centang `[x]` saat selesai + ver
 - [ ] "Pembaruan terakhir" WIB + indikator online/offline (<2 menit)
 - [ ] Chart suhu + penanda hujan ← `GET /api/history/dome-01?date=` (max 100)
 - [ ] Tombol hari sebelum/sesudah (tanpa date-picker)
-- [ ] Tombol AUTO/ON/OFF → server route `+server.ts` → `POST /api/command/dome-01`
+- [ ] Tombol AUTO/ON/OFF → `POST /api/command/dome-01` langsung dari browser (CORS `*`)
 - [ ] Tombol unduh CSV → `GET /api/export/dome-01?date=`
 - [ ] Tombol cetak → `window.print()`
 - [ ] Polling 10 detik + banner offline + cache data terakhir
