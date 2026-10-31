@@ -6,6 +6,7 @@
 import { API_SPEC, Env } from './contract';
 import { MODEL } from './contract';
 import { OPENAPI_DOC, docsHtml } from './openapi';
+import { IOT_GUIDE_HTML } from './html-iot';
 import { getHistoryRows, getLatest, getLogEvents, listDevices, readCommand, writeCommand } from './db';
 import { anchorKadar, infoModel, logPerubahanMode, mulaiSesi, prosesIngest } from './sesi';
 import { evaluasiAlert, parseCommand, validReading, wibDate, wibDayRange } from './validate';
@@ -59,6 +60,12 @@ export default {
 			if (req.method === 'GET' && path === '/api/openapi.json') return json(OPENAPI_DOC);
 			if (req.method === 'GET' && path === '/docs')
 				return new Response(docsHtml(), { headers: { 'content-type': 'text/html; charset=utf-8' } });
+
+			// --- Halaman statis: panduan konsumsi API untuk tim IoT (bukan endpoint data) ---
+			if (req.method === 'GET' && (path === '/iot' || path === '/docs/iot' || path === '/iot.html'))
+				return new Response(IOT_GUIDE_HTML, {
+					headers: { 'content-type': 'text/html; charset=utf-8', ...CORS },
+				});
 
 			// --- ESP32 kirim sensor (DHT dalam + hujan + status 2 exhaust) — bentuk v6 ---
 			if (req.method === 'POST' && path === '/api/ingest') {
@@ -246,7 +253,7 @@ function dashboardHtml(device: string): string {
 <div>Kadar air (model)<div class="v" id="km">-</div></div>
 </div></div>
 <div class="card"><b>Hari ini (max 100 titik)</b> <small id="cnt"></small><div style="overflow:auto"><table><thead><tr><th>Jam (WIB)</th><th>Suhu</th><th>Hum</th><th>Hjn</th><th>Exh1</th><th>Exh2</th><th>Kadar</th></tr></thead><tbody id="rows"></tbody></table></div>
-<div><a id="csv" href="#">Unduh CSV hari ini (Lampiran 14)</a></div></div>
+<div><a id="csv" href="#">Unduh CSV hari ini (Lampiran 14)</a> · <a href="/iot">Panduan API untuk alat (IoT)</a></div></div>
 <script>
 const DEV="${device}";
 const fmtT=(ts)=>new Date(ts).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'});
